@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TerminalJumpy/TerminalJumpy.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TerminalJumpy.Tests/TerminalJumpy.Tests.csproj" />
+  </Folder>
+</Solution>
