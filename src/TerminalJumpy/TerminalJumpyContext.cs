@@ -8,6 +8,7 @@ sealed class TerminalJumpyContext : ApplicationContext
     readonly NotifyIcon trayIcon;
     readonly NativeMethods.WinEventProc foregroundChanged;
     readonly IntPtr foregroundHook;
+    readonly System.Windows.Forms.Timer foregroundRecheck = new() { Interval = 100 };
     readonly RegisteredWaitHandle startedAgainWait;
     bool isHotkeyRegistered;
     JumpOverlay? overlay;
@@ -25,8 +26,19 @@ sealed class TerminalJumpyContext : ApplicationContext
         };
 
         hotkeyWindow.HotkeyPressed += OnHotkey;
+        // The Alt+Tab switcher reports itself in front just after the window you switched to, so the event's window can be stale; ask Windows now and once more a moment later.
+        foregroundRecheck.Tick += (_, _) =>
+        {
+            foregroundRecheck.Stop();
+            UpdateHotkey(NativeMethods.GetForegroundWindow());
+        };
         // Kept in a field: the native hook calls this delegate, so the garbage collector must not free it.
-        foregroundChanged = (_, _, window, _, _, _, _) => UpdateHotkey(window);
+        foregroundChanged = (_, _, _, _, _, _, _) =>
+        {
+            UpdateHotkey(NativeMethods.GetForegroundWindow());
+            foregroundRecheck.Stop();
+            foregroundRecheck.Start();
+        };
         foregroundHook = NativeMethods.WatchForegroundChanges(foregroundChanged);
         UpdateHotkey(NativeMethods.GetForegroundWindow());
 
@@ -126,6 +138,7 @@ sealed class TerminalJumpyContext : ApplicationContext
     {
         if (isHotkeyRegistered) NativeMethods.UnregisterHotKey(hotkeyWindow.Handle, HotkeyId);
         NativeMethods.UnhookWinEvent(foregroundHook);
+        foregroundRecheck.Dispose();
         startedAgainWait.Unregister(null);
         hotkeyWindow.DestroyHandle();
         trayIcon.Visible = false;
